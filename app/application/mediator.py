@@ -4,7 +4,12 @@ from typing import Any, Iterable
 
 from application.commands.base import BaseCommand, CommandHandler, CT, CR
 from application.events.base import EventHandler, ET, ER
-from application.exceptions.mediator import EventHandlersNotRegisters, CommandHandlersNotRegisters
+from application.exceptions.mediator import (
+    CommandHandlersNotRegisters,
+    EventHandlersNotRegisters,
+    QueryHandlerNotRegistered,
+)
+from application.queries.base import BaseQuery, QueryHandler, QR, QT
 
 from domain.events.base import BaseEvent
 
@@ -21,6 +26,11 @@ class Mediator:
         kw_only=True,
     )
 
+    queries_map: dict[type[BaseQuery], QueryHandler[Any, Any]] = field(
+        default_factory=dict,
+        kw_only=True,
+    )
+
     def register_event(self, event: ET, event_handlers: Iterable[EventHandler[ET, ER]]) -> None:
         self.events_map[type(event)].extend(event_handlers)
 
@@ -28,6 +38,9 @@ class Mediator:
         self, command_type: type[CT], command_handlers: Iterable[CommandHandler[CT, CR]]
     ) -> None:
         self.commands_map[command_type].extend(command_handlers)
+
+    def register_query(self, query_type: type[QT], query_handler: QueryHandler[QT, QR]) -> None:
+        self.queries_map[query_type] = query_handler
 
     def publish(self, events: Iterable[BaseEvent]) -> list[object]:
         results: list[object] = []
@@ -46,3 +59,11 @@ class Mediator:
             raise CommandHandlersNotRegisters(command_type)
 
         return [await handler.handle(command) for handler in handlers]
+
+    async def handle_query(self, query: BaseQuery) -> object:
+        query_type = type(query)
+        handler = self.queries_map.get(query_type)
+        if handler is None:
+            raise QueryHandlerNotRegistered(query_type)
+
+        return await handler.handle(query)

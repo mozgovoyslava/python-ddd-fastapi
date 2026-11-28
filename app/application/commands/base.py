@@ -15,5 +15,5 @@ CR = TypeVar("CR", bound=Any)
 @dataclass(frozen=True)
 class CommandHandler(ABC, Generic[CT, CR]):
     @abstractmethod
-    def handle(self, ct: CT) -> CR:
+    async def handle(self, command: CT) -> CR:
         ...

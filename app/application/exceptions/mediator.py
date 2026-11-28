@@ -18,3 +18,11 @@ class CommandHandlersNotRegisters(ApplicationException):
     @property
     def message(self) -> str:
         return f'Cant find {self.command_type} handler'
+
+@dataclass
+class QueryHandlerNotRegistered(ApplicationException):
+    query_type: type
+
+    @property
+    def message(self) -> str:
+        return f'No handler registered for {self.query_type.__name__}'

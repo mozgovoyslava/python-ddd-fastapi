@@ -1,10 +1,16 @@
 from motor.motor_asyncio import AsyncIOMotorClient
 from punq import Container, Scope
 
-from application.commands.messages import CreateChatCommand, CreateChatCommandHandler
+from application.commands.messages import (
+    AddMessageCommand,
+    AddMessageCommandHandler,
+    CreateChatCommand,
+    CreateChatCommandHandler,
+)
 from application.mediator import Mediator
-from infra.repositories.messages.base import BaseChatRepository
-from infra.repositories.messages.mongo import MongoDBChatRepository
+from application.queries.messages import GetChatDetailQuery, GetChatDetailQueryHandler
+from infra.repositories.messages.base import BaseChatsRepository, BaseMessagesRepository
+from infra.repositories.messages.mongo import MongoDBChatsRepository, MongoDBMessagesRepository
 from settings.config import Config
 
 
@@ -15,29 +21,67 @@ def init_container():
 def _init_container() -> Container:
     container = Container()
 
-    container.register(Config, instance=Config())
-    container.register(CreateChatCommandHandler)
+    # Config
+    config = Config()
+    container.register(Config, instance=config)
 
+    # Mongo client
+    def create_mongodb_client():
+        return AsyncIOMotorClient(config.mongodb_connection_url, tz_aware=True)
+
+    container.register(AsyncIOMotorClient, factory=create_mongodb_client)
+    mongo_client = container.resolve(AsyncIOMotorClient)
+
+    # Repositories
+    def init_mongo_db_chat_repository():
+        return MongoDBChatsRepository(
+            mongo_db_client=mongo_client,
+            mongo_db_db_name=config.mongodb_chat_database,
+            mongo_db_collection_name=config.mongodb_chat_collection,
+        )
+
+    def init_mongo_db_message_repository():
+        return MongoDBMessagesRepository(
+            mongo_db_client=mongo_client,
+            mongo_db_db_name=config.mongodb_chat_database,
+            mongo_db_collection_name=config.mongodb_chat_collection,
+        )
+
+    container.register(BaseChatsRepository, factory=init_mongo_db_chat_repository, scope=Scope.singleton)
+    container.register(BaseMessagesRepository, factory=init_mongo_db_message_repository, scope=Scope.singleton)
+
+    # Command handlers
+    container.register(CreateChatCommandHandler)
+    container.register(AddMessageCommandHandler)
+
+    # Query handlers
+    container.register(GetChatDetailQueryHandler)
+
+    # Mediator
     def init_mediator():
         mediator = Mediator()
+
+        # Commands
         mediator.register_command(
             CreateChatCommand,
             [container.resolve(CreateChatCommandHandler)],
         )
+        mediator.register_command(
+            AddMessageCommand,
+            [container.resolve(AddMessageCommandHandler)],
+        )
+
+        # Queries
+        mediator.register_query(
+            GetChatDetailQuery,
+            container.resolve(GetChatDetailQueryHandler),
+        )
+
         return mediator
 
-    def init_mongo_db_chat_repository():
-        config = container.resolve(Config)
-        mongo_db_chat_repository = MongoDBChatRepository(
-            mongo_db_client=AsyncIOMotorClient(config.mongodb_connection_url),
-            mongo_db_db_name=config.mongodb_chat_database,
-            mongo_db_collection_name=config.mongodb_chat_collection
-        )
-        return mongo_db_chat_repository
-
     container.register(Mediator, factory=init_mediator)
-    container.register(BaseChatRepository, factory=init_mongo_db_chat_repository, scope=Scope.singleton)
 
     return container
+
 
 container = init_container()
