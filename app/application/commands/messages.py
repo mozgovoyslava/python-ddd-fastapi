@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from application.commands.base import BaseCommand, CommandHandler
-from application.exceptions.messages import ChatWithThatTitleAlreadyExist, ChatNotFoundError
+from application.exceptions.messages import ChatWithThatTitleAlreadyExist
 from domain.entities.messages import Chat, Message
 from domain.values.messages import Title, Text
 from infra.repositories.messages.base import BaseChatsRepository, BaseMessagesRepository
@@ -38,9 +38,8 @@ class AddMessageCommandHandler(CommandHandler[AddMessageCommand, Message]):
     message_repository: BaseMessagesRepository
 
     async def handle(self, command: AddMessageCommand) -> Message:
-        if not (await self.chat_repository.get_chat_by_oid(command.chat_oid)):
-            raise ChatNotFoundError(command.chat_oid)
-        message = Message(text=Text(command.text))
-        await self.message_repository.add_message(chat_oid=command.chat_oid, message=message)
+        chat = await self.chat_repository.get_chat_by_oid(command.chat_oid)
+        message = Message(chat_oid=chat.oid, text=Text(command.text))
+        await self.message_repository.add_message(message=message)
 
         return message

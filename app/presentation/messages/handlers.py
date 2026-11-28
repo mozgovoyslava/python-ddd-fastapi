@@ -1,21 +1,24 @@
-from typing import cast
+from collections.abc import Iterable
+from typing import Annotated, cast
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from application.commands.messages import AddMessageCommand, CreateChatCommand
 from application.exceptions.base import ApplicationException
 from application.exceptions.messages import ChatNotFoundError
 from application.mediator import Mediator
-from application.queries.messages import GetChatDetailQuery
-from domain.entities.messages import Chat
+from application.queries.messages import GetChatDetailQuery, GetMessagesQuery
+from domain.entities.messages import Chat, Message
 from domain.exceptions.base import DomainException
 from presentation.dependencies.containers import container
+from presentation.messages.filters import GetMessagesFilter
 from presentation.messages.schemas import (
     AddMessageRequest,
     AddMessageResponse,
     CreateChatRequest,
     CreateChatResponse,
     GetChatResponse,
+    GetMessageResponse,
 )
 from presentation.schemas import ErrorSchema
 
@@ -69,6 +72,28 @@ async def add_message_handler(chat_oid: str, schema: AddMessageRequest) -> AddMe
 
 
 @router.get(
+    "/{chat_oid}/messages",
+    response_model=list[GetMessageResponse],
+)
+async def get_messages_handler(
+    chat_oid: str,
+    filters: Annotated[GetMessagesFilter, Query()],
+) -> list[GetMessageResponse]:
+    """Получить сообщения чата с пагинацией."""
+    mediator = container.resolve(Mediator)
+    messages = await mediator.handle_query(
+        GetMessagesQuery(
+            chat_oid=chat_oid,
+            filters=filters.to_infra(),
+        ),
+    )
+    return [
+        GetMessageResponse.from_entity(message)
+        for message in cast(Iterable[Message], messages)
+    ]
+
+
+@router.get(
     "/{chat_oid}",
     response_model=GetChatResponse,
     responses={
@@ -76,7 +101,7 @@ async def add_message_handler(chat_oid: str, schema: AddMessageRequest) -> AddMe
     },
 )
 async def get_chat_handler(chat_oid: str) -> GetChatResponse:
-    """Получить чат с сообщениями."""
+    """Получить информацию о чате."""
     mediator = container.resolve(Mediator)
 
     try:

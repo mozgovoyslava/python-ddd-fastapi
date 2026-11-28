@@ -4,8 +4,9 @@ LOGS = docker logs
 APP_FILE = docker_compose/app.yaml
 APP_CONTAINER = main-app
 STORAGES_FILE = docker_compose/storages.yaml
+MESSAGING_FILE = docker_compose/messaging.yaml
 ENV = --env-file .env
-COMPOSE = $(DC) $(ENV) -f $(APP_FILE) -f $(STORAGES_FILE)
+COMPOSE = $(DC) $(ENV) -f $(APP_FILE) -f $(STORAGES_FILE) -f $(MESSAGING_FILE)
 
 
 .PHONY: app
@@ -26,11 +27,19 @@ app-python:
 
 .PHONY: storages
 storages:
-	$(COMPOSE) up -d mongodb
+	$(COMPOSE) up -d mongodb mongo-express
 
 .PHONY: storages-down
 storages-down:
-	$(COMPOSE) rm --stop --force mongodb
+	$(COMPOSE) rm --stop --force mongodb mongo-express
+
+.PHONY: messaging
+messaging:
+	$(COMPOSE) up -d kafka kafka-ui
+
+.PHONY: messaging-down
+messaging-down:
+	$(COMPOSE) rm --stop --force kafka kafka-ui
 
 .PHONY: all
 all:

@@ -8,7 +8,12 @@ from application.commands.messages import (
     CreateChatCommandHandler,
 )
 from application.mediator import Mediator
-from application.queries.messages import GetChatDetailQuery, GetChatDetailQueryHandler
+from application.queries.messages import (
+    GetChatDetailQuery,
+    GetChatDetailQueryHandler,
+    GetMessagesQuery,
+    GetMessagesQueryHandler,
+)
 from infra.repositories.messages.base import BaseChatsRepository, BaseMessagesRepository
 from infra.repositories.messages.mongo import MongoDBChatsRepository, MongoDBMessagesRepository
 from settings.config import Config
@@ -37,14 +42,14 @@ def _init_container() -> Container:
         return MongoDBChatsRepository(
             mongo_db_client=mongo_client,
             mongo_db_db_name=config.mongodb_chat_database,
-            mongo_db_collection_name=config.mongodb_chat_collection,
+            mongo_db_collection_name=config.mongodb_chats_collection,
         )
 
     def init_mongo_db_message_repository():
         return MongoDBMessagesRepository(
             mongo_db_client=mongo_client,
             mongo_db_db_name=config.mongodb_chat_database,
-            mongo_db_collection_name=config.mongodb_chat_collection,
+            mongo_db_collection_name=config.mongodb_messages_collection,
         )
 
     container.register(BaseChatsRepository, factory=init_mongo_db_chat_repository, scope=Scope.singleton)
@@ -56,6 +61,7 @@ def _init_container() -> Container:
 
     # Query handlers
     container.register(GetChatDetailQueryHandler)
+    container.register(GetMessagesQueryHandler)
 
     # Mediator
     def init_mediator():
@@ -75,6 +81,10 @@ def _init_container() -> Container:
         mediator.register_query(
             GetChatDetailQuery,
             container.resolve(GetChatDetailQueryHandler),
+        )
+        mediator.register_query(
+            GetMessagesQuery,
+            container.resolve(GetMessagesQueryHandler),
         )
 
         return mediator
