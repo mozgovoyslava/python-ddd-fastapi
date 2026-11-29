@@ -10,3 +10,4 @@ class Config(BaseSettings):
     kafka_bootstrap_servers: str = "kafka:29092"
     kafka_consumer_group_id: str = "chat"
     new_chats_event_topic: str = Field(default="new-chats", min_length=1)
+    new_messages_event_topic: str = Field(default="new-messages", min_length=1)

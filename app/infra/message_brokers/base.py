@@ -1,12 +1,12 @@
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass
 
 
 @dataclass
 class BaseMessageBroker(ABC):
     @abstractmethod
-    async def start(self) -> None:
+    async def start(self, consumer_topics: Iterable[str] = ()) -> None:
         ...
 
     @abstractmethod
@@ -14,9 +14,9 @@ class BaseMessageBroker(ABC):
         ...
 
     @abstractmethod
-    async def send_message(self, topic: str, value: bytes) -> None:
+    async def send_message(self, topic: str, key: bytes, value: bytes) -> None:
         ...
 
     @abstractmethod
-    def consume(self, topic: str) -> AsyncIterator[bytes | None]:
+    def consume(self) -> AsyncIterator[bytes | None]:
         ...

@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass, field
 
 from aiokafka import AIOKafkaProducer, AIOKafkaConsumer
@@ -13,7 +13,7 @@ class KafkaMessageBroker(BaseMessageBroker):
     producer: AIOKafkaProducer | None = field(default=None, init=False, repr=False)
     consumer: AIOKafkaConsumer | None = field(default=None, init=False, repr=False)
 
-    async def start(self) -> None:
+    async def start(self, consumer_topics: Iterable[str] = ()) -> None:
         if self.producer is not None:
             return
 
@@ -24,7 +24,12 @@ class KafkaMessageBroker(BaseMessageBroker):
                 group_id=self.consumer_group_id,
             )
             await self.producer.start()
+            topics = tuple(consumer_topics)
+            if topics:
+                self.consumer.subscribe(topics=topics)
             await self.consumer.start()
+            for partition in self.consumer.assignment():
+                await self.consumer.position(partition)
         except BaseException:
             await self.stop()
             raise
@@ -40,14 +45,13 @@ class KafkaMessageBroker(BaseMessageBroker):
             if producer is not None:
                 await producer.stop()
 
-    async def send_message(self, topic: str, value: bytes) -> None:
+    async def send_message(self, topic: str, key: bytes, value: bytes) -> None:
         if self.producer is None:
             raise RuntimeError("Kafka broker is not started")
-        await self.producer.send_and_wait(topic=topic, value=value)
+        await self.producer.send_and_wait(topic=topic, key=key, value=value)
 
-    async def consume(self, topic: str) -> AsyncIterator[bytes | None]:
+    async def consume(self) -> AsyncIterator[bytes | None]:
         if self.consumer is None:
             raise RuntimeError("Kafka broker is not started")
-        self.consumer.subscribe(topics=[topic])
         async for message in self.consumer:
             yield message.value

@@ -7,7 +7,7 @@ from application.commands.messages import (
     CreateChatCommand,
     CreateChatCommandHandler,
 )
-from application.events.messages import NewChatCreatedEventHandler
+from application.events.messages import NewChatCreatedEventHandler, NewMessageReceiveEventHandler
 from application.mediator.command import CommandMediator
 from application.mediator.event import EventMediator
 from application.mediator.mediator import Mediator
@@ -18,7 +18,7 @@ from application.queries.messages import (
     GetMessagesQuery,
     GetMessagesQueryHandler,
 )
-from domain.events.messages import NewChatCreatedEvent
+from domain.events.messages import NewChatCreatedEvent, NewMessageReceiveEvent
 from infra.message_brokers.base import BaseMessageBroker
 from infra.message_brokers.kafka import KafkaMessageBroker
 from infra.repositories.messages.base import BaseChatsRepository, BaseMessagesRepository
@@ -81,6 +81,7 @@ def _init_container() -> Container:
 
     # Event handlers
     container.register(NewChatCreatedEventHandler, broker_topic=config.new_chats_event_topic)
+    container.register(NewMessageReceiveEventHandler, broker_topic=config.new_messages_event_topic)
 
     # Mediator
     mediator = Mediator()
@@ -93,6 +94,10 @@ def _init_container() -> Container:
     mediator.register_event(
         NewChatCreatedEvent,
         [container.resolve(NewChatCreatedEventHandler)],
+    )
+    mediator.register_event(
+        NewMessageReceiveEvent,
+        [container.resolve(NewMessageReceiveEventHandler)],
     )
 
     mediator.register_command(

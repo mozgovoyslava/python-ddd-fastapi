@@ -1,22 +1,8 @@
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 
-from infra.message_brokers.base import BaseMessageBroker
-from presentation.dependencies.containers import container
+from presentation.lifespan import lifespan
 from presentation.messages.handlers import router as chat_router
-
-
-@asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    broker = container.resolve(BaseMessageBroker)
-    await broker.start()
-    try:
-        yield
-    finally:
-        await broker.stop()
-
+from presentation.websockets import router as chat_ws_router
 
 def create_app():
     app = FastAPI(
@@ -28,5 +14,6 @@ def create_app():
     )
 
     app.include_router(chat_router, prefix="/chat")
+    app.include_router(chat_ws_router, prefix="/chat")
 
     return app

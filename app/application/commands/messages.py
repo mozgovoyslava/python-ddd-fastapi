@@ -41,6 +41,8 @@ class AddMessageCommandHandler(CommandHandler[AddMessageCommand, Message]):
     async def handle(self, command: AddMessageCommand) -> Message:
         chat = await self.chat_repository.get_chat_by_oid(command.chat_oid)
         message = Message(chat_oid=chat.oid, text=Text(command.text))
+        chat.add_message(message)
         await self.message_repository.add_message(message=message)
+        await self._mediator.publish(chat.pull_events())
 
         return message
