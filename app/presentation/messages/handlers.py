@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from application.commands.messages import AddMessageCommand, CreateChatCommand
 from application.exceptions.base import ApplicationException
 from application.exceptions.messages import ChatNotFoundError
-from application.mediator import Mediator
+from application.mediator.mediator import Mediator
 from application.queries.messages import GetChatDetailQuery, GetMessagesQuery
 from domain.entities.messages import Chat, Message
 from domain.exceptions.base import DomainException

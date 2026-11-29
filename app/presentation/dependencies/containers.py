@@ -7,13 +7,20 @@ from application.commands.messages import (
     CreateChatCommand,
     CreateChatCommandHandler,
 )
-from application.mediator import Mediator
+from application.events.messages import NewChatCreatedEventHandler
+from application.mediator.command import CommandMediator
+from application.mediator.event import EventMediator
+from application.mediator.mediator import Mediator
+from application.mediator.query import QueryMediator
 from application.queries.messages import (
     GetChatDetailQuery,
     GetChatDetailQueryHandler,
     GetMessagesQuery,
     GetMessagesQueryHandler,
 )
+from domain.events.messages import NewChatCreatedEvent
+from infra.message_brokers.base import BaseMessageBroker
+from infra.message_brokers.kafka import KafkaMessageBroker
 from infra.repositories.messages.base import BaseChatsRepository, BaseMessagesRepository
 from infra.repositories.messages.mongo import MongoDBChatsRepository, MongoDBMessagesRepository
 from settings.config import Config
@@ -29,6 +36,15 @@ def _init_container() -> Container:
     # Config
     config = Config()
     container.register(Config, instance=config)
+
+    # Message broker (clients are created during application startup)
+    def init_message_broker():
+        return KafkaMessageBroker(
+            bootstrap_servers=config.kafka_bootstrap_servers,
+            consumer_group_id=config.kafka_consumer_group_id,
+        )
+
+    container.register(BaseMessageBroker, factory=init_message_broker, scope=Scope.singleton)
 
     # Mongo client
     def create_mongodb_client():
@@ -63,33 +79,39 @@ def _init_container() -> Container:
     container.register(GetChatDetailQueryHandler)
     container.register(GetMessagesQueryHandler)
 
+    # Event handlers
+    container.register(NewChatCreatedEventHandler, broker_topic=config.new_chats_event_topic)
+
     # Mediator
-    def init_mediator():
-        mediator = Mediator()
+    mediator = Mediator()
 
-        # Commands
-        mediator.register_command(
-            CreateChatCommand,
-            [container.resolve(CreateChatCommandHandler)],
-        )
-        mediator.register_command(
-            AddMessageCommand,
-            [container.resolve(AddMessageCommandHandler)],
-        )
+    container.register(Mediator, instance=mediator)
+    container.register(EventMediator, instance=mediator)
+    container.register(CommandMediator, instance=mediator)
+    container.register(QueryMediator, instance=mediator)
 
-        # Queries
-        mediator.register_query(
-            GetChatDetailQuery,
-            container.resolve(GetChatDetailQueryHandler),
-        )
-        mediator.register_query(
-            GetMessagesQuery,
-            container.resolve(GetMessagesQueryHandler),
-        )
+    mediator.register_event(
+        NewChatCreatedEvent,
+        [container.resolve(NewChatCreatedEventHandler)],
+    )
 
-        return mediator
+    mediator.register_command(
+        CreateChatCommand,
+        [container.resolve(CreateChatCommandHandler)],
+    )
+    mediator.register_command(
+        AddMessageCommand,
+        [container.resolve(AddMessageCommandHandler)],
+    )
 
-    container.register(Mediator, factory=init_mediator)
+    mediator.register_query(
+        GetChatDetailQuery,
+        container.resolve(GetChatDetailQueryHandler),
+    )
+    mediator.register_query(
+        GetMessagesQuery,
+        container.resolve(GetMessagesQueryHandler),
+    )
 
     return container
 

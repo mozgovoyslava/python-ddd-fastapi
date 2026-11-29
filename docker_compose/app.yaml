@@ -6,11 +6,11 @@ services:
     container_name: main-app
     ports:
       - "${API_PORT}:8000"
-    command: "uvicorn --app-dir app --factory presentation.main:create_app --reload --host 0.0.0.0 --port 8000"
+    command: "uvicorn --factory presentation.main:create_app --reload --host 0.0.0.0 --port 8000"
     env_file:
       - ../.env
     volumes:
-      - ..:/app/
+      - ../app:/app
     networks:
       - backend
 

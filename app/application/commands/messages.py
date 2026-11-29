@@ -23,6 +23,7 @@ class CreateChatCommandHandler(CommandHandler[CreateChatCommand, Chat]):
             raise ChatWithThatTitleAlreadyExist(title.value)
         new_chat = Chat.create_chat(title=title)
         await self.chat_repository.add_chat(new_chat)
+        await self._mediator.publish(new_chat.pull_events())
         return new_chat
 
 
